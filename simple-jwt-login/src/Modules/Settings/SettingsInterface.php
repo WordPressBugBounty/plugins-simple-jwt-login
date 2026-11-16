@@ -2,7 +2,7 @@
 
 namespace SimpleJWTLogin\Modules\Settings;
 
-use SimpleJWTLogin\Modules\WordPressDataInterface;
+use SimpleJWTLogin\Repositories\Wordpress\Repository as WordPressDataInterface;
 
 interface SettingsInterface
 {
@@ -25,6 +25,13 @@ interface SettingsInterface
      * @return array|null
      */
     public function getSettings();
+
+    /**
+     * Rebuild the admin-form POST shape from the current settings.
+     *
+     * @return array
+     */
+    public function buildPostFromSettings();
 
     /**
      * @param WordPressDataInterface $wordPressData
