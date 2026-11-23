@@ -1,7 +1,7 @@
 <?php
 
 /*
-    Plugin Name: Simple JWT Login
+    Plugin Name: Simple JWT Login - JWT Authentication for REST API
     Plugin URI: https://simplejwtlogin.com
     Description: Simple-JWT-Login REST API Plugin. Allows you to login / register to WordPress using JWT.
     Author: Nicu Micle
@@ -10,7 +10,7 @@
     Domain Path: /i18n
     License: GPLv3
     License URI: https://github.com/nicumicle/simple-jwt-login/blob/master/LICENSE
-    Version: 4.2.0
+    Version: 4.2.1
     Requires at least: 6.2
 */
 
@@ -42,7 +42,7 @@ if (! defined('ABSPATH')) {
     exit;
 } // Exit if accessed directly
 
-define('SIMPLE_JWT_LOGIN_VERSION', '4.2.0');
+define('SIMPLE_JWT_LOGIN_VERSION', '4.2.1');
 define('SIMPLE_JWT_LOGIN_DB_VERSION', '1.10');
 define('SIMPLE_JWT_LOGIN_PLUGIN_FILE', __FILE__);
 
