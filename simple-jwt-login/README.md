@@ -6,7 +6,7 @@ Tags: jwt, rest api, headless, oauth, woocommerce
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 5.5
-Stable tag: 4.2.1
+Stable tag: 4.3.0
 License: GPLv3
 License URI: https://github.com/nicumicle/simple-jwt-login/blob/master/LICENSE
 
@@ -74,6 +74,7 @@ That's the whole integration. Everything else - refresh, auto-login, social logi
 * **CORS** - let your frontend's domain call the API safely. [Learn more](https://simplejwtlogin.com/docs/cors/)
 * **API keys** - credentials with their own permissions and expiry for servers and scripts. [Learn more](https://simplejwtlogin.com/docs/api-keys/)
 * **Audit logs and webhooks** - see every login attempt and notify your other systems. [Audit logs](https://simplejwtlogin.com/docs/audit-logs/) · [Webhooks](https://simplejwtlogin.com/docs/webhooks/)
+* **WP-CLI** - set up the plugin, issue, refresh, validate and revoke JWTs (also every token of a user), rotate the signing key, manage API keys, auth codes and settings, run the security report and diagnostics, and read the logs with `wp jwt` commands. Built in, no add-on needed. [Learn more](https://simplejwtlogin.com/ecosystem/cli)
 
 = 🧩 Plays well with your favorite plugins =
 
@@ -85,11 +86,11 @@ That's the whole integration. Everything else - refresh, auto-login, social logi
 
 = 🛠️ Built for developers =
 
-[Hooks](https://simplejwtlogin.com/docs/hooks/) · [PHP SDK](https://simplejwtlogin.com/ecosystem/php-sdk) · [JavaScript SDK](https://simplejwtlogin.com/ecosystem/js-sdk) · [CLI](https://simplejwtlogin.com/ecosystem/cli) · [Code examples](https://simplejwtlogin.com/docs/code-examples/) · [Error codes](https://simplejwtlogin.com/docs/error-codes/)
+[Hooks](https://simplejwtlogin.com/docs/hooks/) · [PHP SDK](https://simplejwtlogin.com/ecosystem/php-sdk) · [JavaScript SDK](https://simplejwtlogin.com/ecosystem/js-sdk) · [CLI](https://simplejwtlogin.com/ecosystem/cli) · [Postman collection](https://www.postman.com/simple-jwt-login/simple-jwt-login/overview) · [Code examples](https://simplejwtlogin.com/docs/code-examples/) · [Error codes](https://simplejwtlogin.com/docs/error-codes/)
 
 = 🔒 Security you can verify =
 
-Authentication is only as good as its maintenance. Security reports are handled through responsible disclosure (Patchstack) and fixed within days, and every fix ships with a regression test that reproduces the original issue.
+Authentication is only as good as its maintenance. Security reports are handled through responsible disclosure ([GitHub private vulnerability reporting](https://github.com/nicumicle/simple-jwt-login/security/advisories/new)) and fixed within days, and every fix ships with a regression test that reproduces the original issue.
 
 * Unit, integration and real-browser cross-site (CSRF and CORS) test suites run on every change
 * Static analysis with PHPStan and PHPMD, and WordPress coding standards
@@ -155,6 +156,10 @@ Yes. Restrict registration to specific email domains or IP addresses, and use au
 
 Yes. Any token signed with the key and algorithm you configure is accepted, and JWT rules let you trust several issuers with different keys. See the [Configuration guide](https://simplejwtlogin.com/docs/configuration).
 
+= Do I still need the Simple-JWT-Login CLI plugin? =
+
+No. The `wp jwt` commands are now part of Simple JWT Login (General > CLI, enabled by default). While the old Simple-JWT-Login CLI plugin is active, the built-in commands stay off, so deactivate and delete it.
+
 = I get an error. Where do I start? =
 
 Every response includes an `error_code`. Look it up in the [error codes list](https://simplejwtlogin.com/docs/error-codes/) for the cause and the fix. Still stuck? Ask on the [support forum](https://wordpress.org/support/plugin/simple-jwt-login/) or [open an issue on GitHub](https://github.com/nicumicle/simple-jwt-login/issues).
@@ -189,6 +194,13 @@ Every response includes an `error_code`. Look it up in the [error codes list](ht
 
 A complete changelog is available on the [GitHub repository](https://github.com/nicumicle/simple-jwt-login/blob/master/Changelog.md).
 
+= 4.3.0 (28 November 2026) =
+- New `jti` JWT payload claim (Authentication > JWT payload): a unique, random ID in every issued JWT, so two tokens issued for the same user in the same second are no longer identical (revoking one no longer revokes the other). Enabled by default, also on existing sites (settings schema version 3). The admin page shows a warning when it is turned off.
+- Fixed a database error on `/revoked-tokens`, `/api-keys` and the audit / webhook logs when a very large `page` is requested: the SQL offset overflowed into a negative number. Such pages now return an empty list.
+- Fixed a 500 error on `/users`, `/user/reset_password`, `/auth/refresh` and `/oauth/token` when a parameter is sent as an array or an object; these requests now get the usual validation error.
+- API documentation: the `id` in the decoded JWT payload of `/auth/validate` is documented as a numeric string, as it is returned.
+- Added a Schemathesis check (`composer run test-openapi`, also in CI) that the live REST responses match the OpenAPI spec.
+
 = 4.2.1 (22 November 2026) =
 - Security: Security hardening.
 - Security: Added more security regression tests.
@@ -215,7 +227,12 @@ A complete changelog is available on the [GitHub repository](https://github.com/
 - Breaking: With "Trust reverse proxy IP headers" on, the client IP is read from the last `X-Forwarded-For` entry only. Sites whose proxy sends the client IP only in `Client-IP` must switch the proxy to `X-Forwarded-For`
 - Breaking: After too many wrong two-factor codes (30 by default, Two Factor filter `two_factor_failed_attempt_limit`) sent to `POST /auth/2fa` or the OAuth two-factor form, the user's password is reset and the user and admin are emailed, as on `wp-login.php`
 - Breaking: API keys used on `/batch/v1` need the create, update and delete permissions, otherwise they get 401
-- Breaking: Client errors that answered HTTP 500 now answer their real status (`error_code` values are unchanged): 401 for 2FA session/code errors (106, 107, 109, 110), JWT without the "JWT login by" claim (29, 30), Facebook and GitHub invalid code or token (98, 99, 102, 103) and Google `id_token` for another client (118); 403 for revoked token endpoints called by a non-administrator (115) and unverified OAuth emails (111, 112, 119); 404 for Facebook and GitHub user not found (100, 104) and unknown revoked token id (116); 422 for invalid OAuth provider or missing code/token (69, 71, 77, 97, 101), missing reset password code (60) and invalid API key name or permissions (85, 86, 87); 429 for too many wrong 2FA codes (108)
+- Breaking: Client errors that answered HTTP 500 now answer their real status (`error_code` values are unchanged):
+  - 401: 2FA session expired / interim JWT missing claims / wrong 2FA code (106, 107, 109), interim 2FA JWT used as a normal JWT (110), JWT without the "JWT login by" claim (29, 30), Facebook and GitHub invalid code or token (98, 99, 102, 103), Google `id_token` issued for another client (118)
+  - 403: revoked token endpoints called by a non-administrator (115), OAuth account email not verified (111 Auth0, 112 GitHub, 119 Google)
+  - 404: Facebook and GitHub user not found (100, 104), revoked token id not found (116)
+  - 422: invalid OAuth provider or missing OAuth code/token (69, 71, 77, 97, 101), missing reset password code (60), API key without name or permissions, or with an unknown permission (85, 86, 87)
+  - 429: too many wrong 2FA codes (108)
 - Breaking: Failing to store the 2FA session now has its own error code 133 (HTTP 500); it used to share code 107 with "2FA session expired"
 - Fix the Facebook browser login returning a 500 error instead of the login page with the error message when Facebook rejects the code
 - Fix two parallel `/auth/refresh` calls with the same refresh token both getting a new JWT: a refresh token can now be used once only
