@@ -6,7 +6,7 @@ Tags: jwt, rest api, headless, oauth, woocommerce
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 5.5
-Stable tag: 4.3.0
+Stable tag: 4.3.1
 License: GPLv3
 License URI: https://github.com/nicumicle/simple-jwt-login/blob/master/LICENSE
 
@@ -194,10 +194,29 @@ Every response includes an `error_code`. Look it up in the [error codes list](ht
 
 A complete changelog is available on the [GitHub repository](https://github.com/nicumicle/simple-jwt-login/blob/master/Changelog.md).
 
+= 4.3.1 (02 December 2026) =
+- New WP-CLI commands: `wp jwt webhook add|remove|enable|disable`, `api-key get|update|delete` (`update` keeps the options not passed; `--expires-at=never` removes the expiration), `rule list|add|remove` (JWT Rules; keys are never listed, a random key is generated when none is given), `integration list|enable|disable` (OAuth providers and 3rd-party integrations), `refresh-token list <user>` (active refresh tokens, without their values), `key status` (algorithm, key source and the old keys kept by `key rotate`, never the keys) and `config reset <section>...|--all` (secrets are kept unless `--include-secrets` is passed).
+- `wp jwt call <method> <route> --as=<user>`: calls a REST endpoint over HTTP with a new 5 minute JWT of the user (no refresh token is stored), to check protected endpoints, CORS and JWT Rules like a real client.
+- Tab completion of the `wp jwt` commands and options: `wp jwt completion >> ~/.bashrc` (or `--shell=zsh`). WP-CLI's own completion does not know plugin commands.
+- `wp jwt log list --all` lists every matching entry, for example `--all --format=csv` to export the log.
+- Breaking: Protect Endpoints no longer blocks the REST API index (`/wp-json/`, the discovery endpoint) unless a rule targets it, also when the default action is "Protect all" [#105](https://github.com/nicumicle/simple-jwt-login/issues/105). To keep it protected, add a rule for `/wp-json/`: it matches the index only, never the other routes.
+- `wp jwt key rotate` and `wp jwt setup`: a JWT issued in the same second as the rotation was rejected right away instead of being kept until it expires. The rotation now waits for the next second (at most one second).
+- `wp jwt validate` now says an expired token signed with a key that was rotated or changed since is expired, instead of only "Signature verification failed". The token is still reported as not valid (exit code 1).
+- Webhooks with a JSON body (the default payload or a JSON payload template) are now sent with `Content-Type: application/json` instead of `application/x-www-form-urlencoded`. A `Content-Type` header set on the webhook is still used as is.
+
 = 4.3.0 (28 November 2026) =
 - New `jti` JWT payload claim (Authentication > JWT payload): a unique, random ID in every issued JWT, so two tokens issued for the same user in the same second are no longer identical (revoking one no longer revokes the other). Enabled by default, also on existing sites (settings schema version 3). The admin page shows a warning when it is turned off.
+- WP-CLI commands are now part of the plugin (General > CLI, enabled by default): `wp jwt login`, `decode`, `validate`, `revoke` and `wp jwt config get|set|list|export|import`. `wp jwt config set` and `import` now run the same validation as an admin save (skip it with `--force`). While the separate Simple-JWT-Login CLI plugin is active, the built-in commands stay disabled (and the setting defaults to off) and the CLI card shows a warning: deactivate and delete that plugin.
+- New WP-CLI commands: `wp jwt setup`, `generate` (a JWT for a user, without the password), `refresh`, `revoke-all` (every JWT and refresh token of a user, whether or not "Revoke tokens on password change" is on), `key generate|rotate` (`--algorithm=random` picks a random algorithm with a matching key), `api-key create|list|revoke`, `auth-code list|add|remove`, `doctor`, `security-report`, `explain-error`, `log list|analyze`, `webhook list|test|logs` and `cleanup`. Lists support `--format=table|csv|json|yaml|count` and `--fields`.
+- `wp jwt key rotate` does not break issued tokens: the old key is kept in a JWT Rule for the tokens issued before the rotation and removed by the daily cleanup once they expire. Use `--immediate` for a leaked key. Also used by `wp jwt setup` when it replaces a key.
+- JWT Rules: new *less than* operator, for whole-number claims such as `iat`.
+- `wp jwt login` no longer needs `--password` on the command line: it asks for it (hidden) or reads it from STDIN.
+- `wp jwt validate` exits with 1 when the token is not valid.
+- Audit log: new `cli.command.success` and `cli.command.failed` events record the WP-CLI commands that change something. A command that turns the audit log off is still recorded.
 - Fixed a database error on `/revoked-tokens`, `/api-keys` and the audit / webhook logs when a very large `page` is requested: the SQL offset overflowed into a negative number. Such pages now return an empty list.
 - Fixed a 500 error on `/users`, `/user/reset_password`, `/auth/refresh` and `/oauth/token` when a parameter is sent as an array or an object; these requests now get the usual validation error.
+- Fixed a PHP fatal error when a webhook with the `GET` method was called. `GET` webhooks now send the event fields as query parameters (the payload template is not used for them).
+- The settings save now rejects an unsupported JWT algorithm (settings error code 2010) instead of storing it and failing on every token.
 - API documentation: the `id` in the decoded JWT payload of `/auth/validate` is documented as a numeric string, as it is returned.
 - Added a Schemathesis check (`composer run test-openapi`, also in CI) that the live REST responses match the OpenAPI spec.
 

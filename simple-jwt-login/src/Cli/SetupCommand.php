@@ -4,6 +4,7 @@ namespace SimpleJWTLogin\Cli;
 
 use Exception;
 use SimpleJWTLogin\Helpers\Jwt\KeyRotation;
+use SimpleJWTLogin\Modules\Settings\AuthenticationSettings;
 use SimpleJWTLogin\Modules\Settings\GeneralSettings;
 use SimpleJWTLogin\Services\RouteService;
 
@@ -64,16 +65,20 @@ class SetupCommand extends AbstractCommand
                 $settings = $jwtSettings->getStoredSettings();
                 if ($newKey) {
                     // Like `wp jwt key rotate`: tokens signed with the replaced key keep working until they expire.
-                    $now = time();
+                    // Keys first: generating an RS key takes time, and the save must follow the rotation time.
+                    $signingKeys = new SigningKeys();
+                    $keys = $signingKeys->generate($algorithm);
+                    $now = KeyRotation::startOfNextSecond();
                     $settings = KeyRotation::keepCurrentKey(
                         KeyRotation::removeExpired($settings, KeyRotation::graceSeconds($jwtSettings), $now),
                         $jwtSettings,
                         $now
                     );
-                    $signingKeys = new SigningKeys();
-                    $settings = $signingKeys->apply($settings, $algorithm, $signingKeys->generate($algorithm));
+                    $settings = $signingKeys->apply($settings, $algorithm, $keys);
                 }
-                $settings['authorization']['enabled'] = '1';
+                $settings['authorization'] = $this->withAuthenticationDefaults(
+                    isset($settings['authorization']) ? (array) $settings['authorization'] : array()
+                );
                 $jwtSettings->saveSettingsArray($settings);
             }, array('new_key' => $newKey, 'algorithm' => $algorithm));
         } catch (Exception $exception) {
@@ -111,5 +116,34 @@ class SetupCommand extends AbstractCommand
         }
 
         return true;
+    }
+
+    /**
+     * Enables /auth and fills what its admin-form validation requires but a fresh install has not
+     * stored yet, with the defaults the admin page shows: issuer = site URL, a TTL and every payload
+     * claim (iat is needed by key rotation). Saved values are kept.
+     *
+     * @param array $authorization Stored "authorization" settings.
+     * @return array
+     */
+    protected function withAuthenticationDefaults(array $authorization)
+    {
+        // Nothing stored: the getters return the defaults.
+        $defaultSettings = (new AuthenticationSettings())
+            ->withWordPressData($this->createWordPressData())
+            ->withSettings(array());
+        $defaults = array(
+            'iss'         => (string) $defaultSettings->getAuthIss(),
+            'ttl'         => (string) $defaultSettings->getAuthJwtTtl(),
+            'jwt_payload' => $defaultSettings->getJwtPayloadParameters(),
+        );
+        foreach ($defaults as $key => $value) {
+            if (empty($authorization[$key])) {
+                $authorization[$key] = $value;
+            }
+        }
+        $authorization['enabled'] = '1';
+
+        return $authorization;
     }
 }
